@@ -551,3 +551,173 @@ function group_histograms(
     end
     return grouped
 end
+
+# the values drawn by `plot_hist!`: the weights, divided by the bin widths if the bins
+# differ in width
+function _drawn_values(h::Histogram{<:Real,1})
+    widths = diff(h.edges[1])
+    return all(w -> w ≈ first(widths), widths) ? h.weights : h.weights ./ widths
+end
+
+"""
+    plot_fit(data, hists; groups = nothing, bands = nothing, colors = Dict(),
+             scale = :log, xlims = nothing, exposure = nothing, ylabel = nothing,
+             y_min = 0.001, ylims = nothing, title = "", size = (1150, 400))
+
+Plot the measured spectrum `data` and the best fit `hists` (from
+[`get_best_fit_histograms`](@ref)) with the residuals, as in the
+[Plotting](plotting.md) page. Returns the CairoMakie `Figure`; save it with
+`CairoMakie.save("fit.pdf", fig)`.
+
+- `groups`: sum the sources into groups, see [`group_histograms`](@ref). Without it,
+  each source is drawn
+- `bands`: the uncertainty bands from [`get_posterior_bands`](@ref), with the same
+  `groups`
+- `colors`: a dictionary from the label of a group or source (a `String`) to its color.
+  The others take the colors of a color-blind friendly palette
+- `scale`: `:log` or `:linear` y axis
+- `xlims`: the energy range in keV, `(low, high)`. The default is the range of the bins
+  with a prediction
+- `exposure`: divide all spectra by the exposure, in kg yr. The y axis is then in
+  counts / keV / kg / yr
+- `ylabel`: the label of the y axis, by default counts / keV
+- `y_min`: the lower edge of the log scale in counts / keV, divided by `exposure` if
+  given. The upper edge is 1.5 times the highest bin of the data in `xlims`
+- `ylims`: `(low, high)`, replaces the automatic range of the log scale
+
+The y axis is in counts / keV for bins of different widths, see [`plot_hist!`](@ref).
+"""
+function plot_fit(
+    data::Histogram{<:Real,1},
+    hists::AbstractDict{Symbol,<:Histogram{<:Real,1}};
+    groups = nothing,
+    bands = nothing,
+    colors::AbstractDict = Dict(),
+    scale::Symbol = :log,
+    xlims = nothing,
+    exposure::Union{Nothing,Real} = nothing,
+    ylabel::Union{Nothing,AbstractString} = nothing,
+    y_min::Real = 0.001,
+    ylims = nothing,
+    title::AbstractString = "",
+    size::Tuple{Integer,Integer} = (1150, 400),
+)
+    per_exposure(h) = isnothing(exposure) ? h : Histogram(h.edges, h.weights ./ exposure)
+    band(label) = isnothing(bands) ? nothing : map(per_exposure, bands[label])
+    grouped = isnothing(groups) ? hists : group_histograms(hists, groups)
+    total = grouped[:total]
+    palette = CairoMakie.Makie.wong_colors()
+
+    if isnothing(ylabel)
+        ylabel = isnothing(exposure) ? "Counts / keV" : "Counts / keV / kg / yr"
+    end
+    fig, ax, ax_res = fit_axes(; ylabel, size, scale, title)
+
+    plot_hist!(
+        ax,
+        per_exposure(data);
+        filled = true,
+        alpha = 0.25,
+        color = :deepskyblue,
+        label = "Data",
+    )
+    for (i, (label, h)) in enumerate(Iterators.filter(g -> g[1] != :total, grouped))
+        color = get(colors, string(label), palette[mod1(i, length(palette))])
+        plot_hist!(ax, per_exposure(h); label = string(label), color, band = band(label))
+    end
+    plot_hist!(
+        ax,
+        per_exposure(total);
+        color = :black,
+        label = "Best fit",
+        band = band(:total),
+    )
+
+    mark_blinded!(ax, total)
+    mark_blinded!(ax_res, total)
+    plot_residuals!(ax_res, total, data)
+
+    edges = data.edges[1]
+    if isnothing(xlims)
+        fitted = findall(!=(0), total.weights)
+        isempty(fitted) && throw(ArgumentError("the best fit predicts no counts"))
+        xlims = (edges[first(fitted)], edges[last(fitted)+1])
+    end
+    shown = (edges[1:(end-1)] .>= xlims[1]) .& (edges[2:end] .<= xlims[2])
+    y_max = maximum(_drawn_values(per_exposure(data))[shown])
+
+    CairoMakie.xlims!(ax, xlims...)
+    if scale == :log
+        CairoMakie.ylims!(
+            ax,
+            something(ylims, (y_min / something(exposure, 1), 1.5 * y_max))...,
+        )
+    else
+        CairoMakie.ylims!(ax, 0, 1.2 * y_max)
+    end
+
+    # legend: data, best fit, then the groups
+    plots, labels = CairoMakie.Makie.get_labeled_plots(ax; merge = false, unique = false)
+    order = [1; length(plots); 2:(length(plots)-1)]
+    CairoMakie.Legend(
+        fig[1, 2],
+        plots[order],
+        labels[order];
+        nbanks = 2,
+        framevisible = false,
+        valign = :top,
+    )
+    return fig
+end
+
+"""
+    plot_parameter_posteriors(samples, names = all parameters; best = nothing,
+                    xlabel = name -> "Value", ncols = 4)
+
+Plot the marginal posterior of each parameter in `names` with
+[`plot_posterior!`](@ref), on a grid of `ncols` columns, with a legend in the next
+cell. `samples` are the samples of the posterior, for example from `bat_sample`. With
+`best`, the parameters of the best fit (for example `mode(samples)`), a dashed line
+marks the best fit of each parameter.
+
+`xlabel` is a function that gives the label of the x axis of a parameter from its name,
+for example `name -> startswith(string(name), "alpha") ? "Counts / keV" : "Activity [mBq]"`.
+Returns the CairoMakie `Figure`.
+"""
+function plot_parameter_posteriors(
+    samples,
+    names = sort(collect(keys(first(samples.v))));
+    best = nothing,
+    xlabel::Function = name -> "Value",
+    ncols::Integer = 4,
+)
+    isempty(names) && throw(ArgumentError("no parameters to plot"))
+    ncells = length(names) + 1  # one more for the legend
+    ncols = min(ncols, ncells)
+    nrows = cld(ncells, ncols)
+
+    fig = CairoMakie.Figure(size = (325 * ncols, 350 * nrows))
+    for (i, name) in enumerate(names)
+        ax = CairoMakie.Axis(
+            fig[fld1(i, ncols), mod1(i, ncols)];
+            title = string(name),
+            xlabel = xlabel(name),
+            ylabel = "Probability density",
+            xticks = CairoMakie.LinearTicks(3),
+        )
+        plot_posterior!(
+            ax,
+            samples,
+            name;
+            best = isnothing(best) ? nothing : best[name],
+            bandcolor = :lightblue,
+        )
+    end
+
+    CairoMakie.Legend(
+        fig[fld1(ncells, ncols), mod1(ncells, ncols)],
+        fig.content[1];
+        framevisible = false,
+    )
+    return fig
+end
