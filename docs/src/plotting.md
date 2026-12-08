@@ -135,16 +135,16 @@ fig
 
 The `Figure` can be saved with `CairoMakie.save("fit.png", fig)`.
 
-### All in one function
+### Function to plot the data, best fit and residuals
 
-`plot_fit(data_hist, hists)` makes this plot in one call, with the style above, the
+`plot_best_fit(data_hist, hists)` makes this plot in one call, with the style above, the
 legend on the right and the energy range of the fitted bins. It returns the `Figure`.
 The keywords give the `groups`, the `bands`, the `colors` of chosen groups, a `:linear`
 scale, the energy range `xlims` in keV, and the spectrum divided by an `exposure` in
-kg yr. See [`plot_fit`](@ref) for all of them.
+kg yr. See [`plot_best_fit`](@ref) for all of them.
 
 ```@example demo
-plot_fit(data_hist, hists; groups = ["⁴⁰K" => r"K40", "other" => :rest], colors = Dict("⁴⁰K" => :red))
+plot_best_fit(data_hist, hists; groups = ["⁴⁰K" => r"K40", "other" => :rest], colors = Dict("⁴⁰K" => :red))
 ```
 
 ### Uncertainty bands

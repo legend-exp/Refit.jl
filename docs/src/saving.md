@@ -41,6 +41,15 @@ logd            logarithm of the posterior density at the sample
 info/chainid    chain, walker, step number and other bookkeeping of the sampler
 ```
 
+`bat_read` takes minutes for fits with 32 parameters or more. `read_samples` reads the
+same file in about a second. It returns one vector per parameter in `v`, and the
+`weight` of each sample:
+
+```julia
+samples = read_samples("samples.h5")
+samples.v.K40_hpge_bulk
+```
+
 ## Best fit spectra
 
 `get_best_fit_histograms` makes a histogram of the prediction of the model for the

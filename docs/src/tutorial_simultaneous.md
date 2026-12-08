@@ -216,7 +216,7 @@ spectrum_a = (counts = counts_a, model = model_a, bin_edges = bin_edges_a)
 spectrum_b = (counts = counts_b, model = model_b, bin_edges = bin_edges_b)
 total = sum_spectra([spectrum_a, spectrum_b])
 
-plot_fit(
+plot_best_fit(
     counts_to_histogram(total.counts, total.bin_edges),
     get_best_fit_histograms(best, total.model, total.bin_edges);
     title = "Detectors A and B",
@@ -224,6 +224,3 @@ plot_fit(
     size = (1300, 600),
 )
 ```
-
-With the measured spectrum as a `Histogram` and the components, [`build_spectrum`](@ref)
-makes the named tuple of one spectrum.

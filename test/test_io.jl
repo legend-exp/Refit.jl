@@ -214,3 +214,20 @@ end
     write_parameter_values(file, parameters, intervals; level = 0.95)
     @test YAML.load_file(file)["credible_level"] == 0.95
 end
+
+@testset "read_samples" begin
+    # the layout that bat_write uses for the samples
+    file = tempname() * ".h5"
+    LegendHDF5IO.HDF5.h5open(file, "w") do f
+        f["v/K40_cables"] = [1.0, 2.0, 3.0]
+        f["v/fccd_frac"] = [0.1, 0.2, 0.3]
+        f["logd"] = [-1.0, -2.0, -3.0]
+        f["weight"] = [1, 4, 2]
+    end
+
+    samples = read_samples(file)
+    @test keys(samples.v) == (:K40_cables, :fccd_frac)
+    @test samples.v.K40_cables == [1.0, 2.0, 3.0]
+    @test samples.v.fccd_frac == [0.1, 0.2, 0.3]
+    @test samples.weight == [1, 4, 2]
+end

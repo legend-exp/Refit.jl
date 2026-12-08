@@ -114,7 +114,8 @@ Read the [`GeneralisedHistogram`](@ref) in `group` of the LH5 file `file`. The g
 must follow the conventions of [File format of a generalised histogram](@ref).
 """
 function read_generalised_hist(group::String, file::String)
-    names, values = lh5open(file, "r") do f
+    # the file is opened once: opening it for each grid point is slow
+    names, values, hists = lh5open(file, "r") do f
         n_axes = length(keys(f["$group/grid_info"]))
         names = Symbol[]
         values = AbstractRange[]
@@ -134,20 +135,27 @@ function read_generalised_hist(group::String, file::String)
             )
             push!(values, r)
         end
-        return names, values
-    end
 
-    # the path of the histogram at each grid point, for example "fccd_2/tl_0"
-    paths = map(CartesianIndices(Tuple(length.(values)))) do idx
-        join(("$(names[d])_$(idx[d] - 1)" for d in eachindex(names)), "/")
-    end
-    lh5open(file, "r") do f
+        # the path of the histogram at each grid point, for example "fccd_2/tl_0"
+        paths = map(CartesianIndices(Tuple(length.(values)))) do idx
+            join(("$(names[d])_$(idx[d] - 1)" for d in eachindex(names)), "/")
+        end
         for p in paths
             haskey(f, "$group/grid/$p") ||
                 throw(ArgumentError("$file has no $group/grid/$p"))
         end
+
+        # all grid points have the same binning, so it is read only once
+        binning = f["$group/grid/$(Base.first(paths))/binning/axis_0"]
+        hists = map(paths) do p
+            LegendHDF5IO._nt_to_histogram((
+                binning = [binning],
+                weights = f["$group/grid/$p/weights"][:],
+                isdensity = false,
+            ))
+        end
+        return names, values, hists
     end
-    hists = map(p -> read_hist("$group/grid/$p", file), paths)
     return GeneralisedHistogram(hists, (names .=> values)...)
 end
 
@@ -206,6 +214,24 @@ function read_generalised_pdf(
         gh
     end
     return add_histograms(ghs)
+end
+
+"""
+    read_samples(file)
+
+Read the posterior samples that `bat_write` of BAT.jl saved to the HDF5 file `file`.
+Return a named tuple with `v`, a named tuple with one vector per parameter, and `weight`,
+the number of times the sampler repeated each sample.
+
+`bat_read` returns the same values, but takes minutes for fits with 32 parameters or more,
+because it rebuilds the samples one at a time. This reads each parameter directly.
+"""
+function read_samples(file::AbstractString)
+    LegendHDF5IO.HDF5.h5open(file, "r") do f
+        names = keys(f["v"])
+        v = NamedTuple{Tuple(Symbol.(names))}(Tuple(read(f["v/$n"]) for n in names))
+        return (v = v, weight = read(f["weight"]))
+    end
 end
 
 """

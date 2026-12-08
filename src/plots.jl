@@ -559,8 +559,17 @@ function _drawn_values(h::Histogram{<:Real,1})
     return all(w -> w ≈ first(widths), widths) ? h.weights : h.weights ./ widths
 end
 
+# the unit drawn by `plot_hist!` for the histogram `h`: counts per bin for bins of equal
+# width, counts per keV otherwise
+function _count_unit(h::Histogram{<:Real,1})
+    widths = diff(h.edges[1])
+    all(w -> w ≈ first(widths), widths) || return "Counts / keV"
+    w = first(widths)
+    return "Counts / $(isinteger(w) ? Int(w) : w) keV"
+end
+
 """
-    plot_fit(data, hists; groups = nothing, bands = nothing, colors = Dict(),
+    plot_best_fit(data, hists; groups = nothing, bands = nothing, colors = Dict(),
              scale = :log, xlims = nothing, exposure = nothing, ylabel = nothing,
              y_min = 0.001, ylims = nothing, title = "", size = (1150, 400))
 
@@ -578,16 +587,17 @@ Plot the measured spectrum `data` and the best fit `hists` (from
 - `scale`: `:log` or `:linear` y axis
 - `xlims`: the energy range in keV, `(low, high)`. The default is the range of the bins
   with a prediction
-- `exposure`: divide all spectra by the exposure, in kg yr. The y axis is then in
-  counts / keV / kg / yr
-- `ylabel`: the label of the y axis, by default counts / keV
-- `y_min`: the lower edge of the log scale in counts / keV, divided by `exposure` if
-  given. The upper edge is 1.5 times the highest bin of the data in `xlims`
+- `exposure`: divide all spectra by the exposure, in kg yr. The unit of the y axis is
+  then also per kg yr
+- `ylabel`: the label of the y axis. By default it gives the unit that is drawn: counts
+  per bin width for bins of equal width, for example "Counts / 15 keV", and counts per
+  keV for bins of different widths (see [`plot_hist!`](@ref))
+- `y_min`: the lower edge of the log scale in the unit of the y axis without the
+  exposure, divided by `exposure` if given. The upper edge is 1.5 times the highest bin
+  of the data in `xlims`
 - `ylims`: `(low, high)`, replaces the automatic range of the log scale
-
-The y axis is in counts / keV for bins of different widths, see [`plot_hist!`](@ref).
 """
-function plot_fit(
+function plot_best_fit(
     data::Histogram{<:Real,1},
     hists::AbstractDict{Symbol,<:Histogram{<:Real,1}};
     groups = nothing,
@@ -609,7 +619,7 @@ function plot_fit(
     palette = CairoMakie.Makie.wong_colors()
 
     if isnothing(ylabel)
-        ylabel = isnothing(exposure) ? "Counts / keV" : "Counts / keV / kg / yr"
+        ylabel = _count_unit(data) * (isnothing(exposure) ? "" : " / kg / yr")
     end
     fig, ax, ax_res = fit_axes(; ylabel, size, scale, title)
 
