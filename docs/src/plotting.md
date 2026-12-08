@@ -135,7 +135,7 @@ fig
 
 The `Figure` can be saved with `CairoMakie.save("fit.png", fig)`.
 
-### Function to plot the data, best fit and residuals
+### Plotting the best fit reconstruction
 
 `plot_best_fit(data_hist, hists)` makes this plot in one call, with the style above, the
 legend on the right and the energy range of the fitted bins. It returns the `Figure`.
