@@ -574,7 +574,7 @@ end
     @test !Refit._is_upper_limit(collect(range(100, 101; length = 10^4)))
 end
 
-@testset "plot_fit and plot_parameter_posteriors" begin
+@testset "plot_best_fit and plot_parameter_posteriors" begin
     edges = 0.0:100.0:1000.0
     pdfs =
         Dict(:a => Histogram(edges, fill(10.0, 10)), :b => Histogram(edges, fill(5.0, 10)))
@@ -589,7 +589,7 @@ end
     hists = get_best_fit_histograms(best, model, bin_edges)
     data = counts_to_histogram(round.(model(best)), bin_edges)
 
-    fig = plot_fit(data, hists)
+    fig = plot_best_fit(data, hists)
     @test fig isa CairoMakie.Figure
     ax = fig.content[1]
     # the default energy range is that of the fitted bins
@@ -599,7 +599,7 @@ end
     bands = Refit.OrderedDict(
         k => (low = h, high = h) for (k, h) in group_histograms(hists, groups)
     )
-    fig = plot_fit(
+    fig = plot_best_fit(
         data,
         hists;
         groups,
@@ -611,6 +611,15 @@ end
     )
     ax = fig.content[1]
     @test ax.ylabel[] == "Counts / keV / kg / yr"
+
+    # with bins of equal width, counts per bin
+    equal_model, equal_edges =
+        build_forward_model(pdfs; e_low = 100, e_high = 900, norm = 1e-3)
+    fig = plot_best_fit(
+        counts_to_histogram(round.(equal_model(best)), equal_edges),
+        get_best_fit_histograms(best, equal_model, equal_edges),
+    )
+    @test fig.content[1].ylabel[] == "Counts / 100 keV"
     @test ax.limits[][1] == (100, 400)
     # 1.2 times the highest bin of the data per keV per exposure: 250 counts in 100 keV
     @test ax.limits[][2][1] == 0
@@ -628,4 +637,37 @@ end
     @test fig.content[1].xlabel[] == "x a"
     @test plot_parameter_posteriors(samples, [:b]) isa CairoMakie.Figure
     @test_throws ArgumentError plot_parameter_posteriors(samples, Symbol[])
+end
+
+@testset "summed spectra" begin
+    edges = 0.0:1000.0:3000.0
+    data = Histogram(edges, [5.0, 6.0, 7.0])
+    a = Dict(:x => Histogram(edges, [1.0, 2.0, 3.0]))
+    b = Dict(
+        :x => Histogram(edges, [1.0, 1.0, 1.0]),
+        :y => Histogram(edges, [2.0, 2.0, 2.0]),
+    )
+    # the counts, model and bin edges of the data for the components
+    function spectrum(components; kwargs...)
+        model, bin_edges = build_forward_model(components; kwargs...)
+        return (counts = get_counts(data, bin_edges), model, bin_edges)
+    end
+    spectrum_a = spectrum(a; e_low = 1000, e_high = 3000)
+    spectrum_b = spectrum(b; e_low = 1000, e_high = 3000)
+    @test spectrum_a.counts == [6.0, 7.0]
+    @test spectrum_a.bin_edges == (low = [1000.0, 2000.0], high = [2000.0, 3000.0])
+
+    total = sum_spectra([spectrum_a, spectrum_b])
+    p = (x = 1.0, y = 2.0)
+    @test total.counts == [12.0, 14.0]
+    @test total.bin_edges == spectrum_a.bin_edges
+    @test total.model(p) ≈ [2.0 + 1.0 + 4.0, 3.0 + 1.0 + 4.0]
+    parts = total.model(p, Val(:by_component))
+    @test keys(parts) == (:x, :y)
+    @test parts.x ≈ [3.0, 4.0]
+    @test parts.y ≈ [4.0, 4.0]
+
+    other = spectrum(a; e_low = 0, e_high = 3000)
+    @test_throws ArgumentError sum_spectra([spectrum_a, other])
+    @test_throws ArgumentError sum_spectra([])
 end

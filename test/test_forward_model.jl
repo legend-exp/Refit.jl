@@ -418,31 +418,3 @@ end
 
     @test_throws ArgumentError scale_component((activity = p -> 1.0,), half)
 end
-
-@testset "summed spectra" begin
-    edges = 0.0:1000.0:3000.0
-    data = Histogram(edges, [5.0, 6.0, 7.0])
-    a = Dict(:x => Histogram(edges, [1.0, 2.0, 3.0]))
-    b = Dict(
-        :x => Histogram(edges, [1.0, 1.0, 1.0]),
-        :y => Histogram(edges, [2.0, 2.0, 2.0]),
-    )
-    spectrum_a = build_spectrum(a, data; e_low = 1000, e_high = 3000)
-    spectrum_b = build_spectrum(b, data; e_low = 1000, e_high = 3000)
-    @test spectrum_a.counts == [6.0, 7.0]
-    @test spectrum_a.bin_edges == (low = [1000.0, 2000.0], high = [2000.0, 3000.0])
-
-    total = sum_spectra([spectrum_a, spectrum_b])
-    p = (x = 1.0, y = 2.0)
-    @test total.counts == [12.0, 14.0]
-    @test total.bin_edges == spectrum_a.bin_edges
-    @test total.model(p) ≈ [2.0 + 1.0 + 4.0, 3.0 + 1.0 + 4.0]
-    parts = total.model(p, Val(:by_component))
-    @test keys(parts) == (:x, :y)
-    @test parts.x ≈ [3.0, 4.0]
-    @test parts.y ≈ [4.0, 4.0]
-
-    other = build_spectrum(a, data; e_low = 0, e_high = 3000)
-    @test_throws ArgumentError sum_spectra([spectrum_a, other])
-    @test_throws ArgumentError sum_spectra([])
-end

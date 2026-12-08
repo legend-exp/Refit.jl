@@ -331,3 +331,49 @@ function normalised_poisson_residual(mu::AbstractArray{<:Real}, obs::AbstractArr
     size(mu) == size(obs) || throw(DimensionMismatch("mu and obs differ in size"))
     return vec(normalised_poisson_residual.(mu, obs))
 end
+
+"""
+    summed_model(models)
+
+The sum of the forward `models` of [`build_forward_model`](@ref), all with the same
+bins. For example the model of the sum of the spectra of several detectors or cuts that
+are fitted together. Like the models it sums, the result is called as
+- `model(params)`: the predicted counts per bin, summed over the models,
+- `model(params, Val(:by_component))`: a named tuple with the predicted counts of each
+  component, summed over the models that have it, in the order of the sorted names.
+
+The bins are not checked here: [`sum_spectra`](@ref) checks them.
+"""
+function summed_model(models)
+    total(p) = sum(m(p) for m in models)
+    function total(p, by_component::Val{:by_component})
+        parts = [m(p, by_component) for m in models]
+        names = Tuple(sort(unique(Iterators.flatten(keys.(parts)))))
+        return NamedTuple{names}(
+            Tuple(sum(q[n] for q in parts if haskey(q, n)) for n in names),
+        )
+    end
+    return total
+end
+
+"""
+    sum_spectra(spectra)
+
+The sum of fitted `spectra` with the same bins, each a named tuple with `counts`
+(the measured counts per bin, see [`get_counts`](@ref)), and the `model` and `bin_edges`
+of [`build_forward_model`](@ref). For example the sum
+of the spectra of several detectors or cuts that are fitted together, to plot it.
+
+Returns `(counts, model, bin_edges)`: the summed counts, the [`summed_model`](@ref) and
+the common bin edges in keV. Spectra with different bins are an error.
+"""
+function sum_spectra(spectra)
+    isempty(spectra) && throw(ArgumentError("no spectra to sum"))
+    allequal(s.bin_edges for s in spectra) ||
+        throw(ArgumentError("the spectra differ in binning"))
+    return (
+        counts = sum(s.counts for s in spectra),
+        model = summed_model([s.model for s in spectra]),
+        bin_edges = first(spectra).bin_edges,
+    )
+end
