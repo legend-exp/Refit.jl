@@ -227,7 +227,7 @@ the number of times the sampler repeated each sample.
 because it rebuilds the samples one at a time. This reads each parameter directly.
 """
 function read_samples(file::AbstractString)
-    LegendHDF5IO.HDF5.h5open(file, "r") do f
+    HDF5.h5open(file, "r") do f
         names = keys(f["v"])
         v = NamedTuple{Tuple(Symbol.(names))}(Tuple(read(f["v/$n"]) for n in names))
         return (v = v, weight = read(f["weight"]))
