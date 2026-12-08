@@ -3,6 +3,7 @@ module Refit
 import BayesianBlocks
 using DensityInterface
 import HDF5
+import Random
 import Distributions
 using Distributions: Normal, Uniform, UnivariateDistribution, truncated
 using IntervalSets
@@ -22,12 +23,13 @@ include("simflow.jl")
 include("activities.jl")
 include("results.jl")
 include("plots.jl")
+include("pseudo_data.jl")
 
 export rebin_hist, add_histograms, integrate_hist, get_counts, counts_to_histogram
 export select_bins
 export uniform_binning_with_peaks, bayesian_blocks_binning
 export GeneralisedHistogram, get_weights, get_histogram
-export build_forward_model
+export build_forward_model, scale_component, summed_model, build_spectrum, sum_spectra
 export poisson_likelihood, build_likelihood
 export get_max_norm, get_max_activity, get_priors, build_prior_dist
 export read_hist, read_pdf, read_generalised_hist, read_generalised_pdf
@@ -40,4 +42,6 @@ export normalised_poisson_residual
 export plot_hist!,
     mark_blinded!, plot_residuals!, fit_axes, group_histograms, plot_posterior!
 export plot_spectrum!, plot_posteriors!
+export plot_fit, plot_parameter_posteriors
+export generate_fake_data
 end # module Refit

@@ -41,14 +41,16 @@ parameters `best` (for example `mode(samples)`): the total in the key `:total`, 
 by the contribution of each source. The bins outside of the fit range and in the
 blinded region, left out by the binning, are empty.
 
-The made-up data of this example has no statistical fluctuation, so each bin is drawn
-from a Poisson distribution around its value:
+The made-up data of this example has no statistical fluctuation, so
+[`generate_fake_data`](@ref) draws each bin from a Poisson distribution around its
+value. It also makes fake data sets from the best fit of a measured spectrum, for
+example to study the sensitivity of a fit:
 
 ```@example demo
 using Random, Distributions
 
 Random.seed!(1)
-data_fluctuated = Histogram(data.edges, Float64.(rand.(Poisson.(data.weights))))
+data_fluctuated = generate_fake_data(data)
 
 data_hist = counts_to_histogram(get_counts(data_fluctuated, bin_edges), bin_edges)
 hists = get_best_fit_histograms(best, model, bin_edges)
@@ -132,6 +134,18 @@ fig
     for the options.
 
 The `Figure` can be saved with `CairoMakie.save("fit.png", fig)`.
+
+### All in one function
+
+`plot_fit(data_hist, hists)` makes this plot in one call, with the style above, the
+legend on the right and the energy range of the fitted bins. It returns the `Figure`.
+The keywords give the `groups`, the `bands`, the `colors` of chosen groups, a `:linear`
+scale, the energy range `xlims` in keV, and the spectrum divided by an `exposure` in
+kg yr. See [`plot_fit`](@ref) for all of them.
+
+```@example demo
+plot_fit(data_hist, hists; groups = ["⁴⁰K" => r"K40", "other" => :rest], colors = Dict("⁴⁰K" => :red))
+```
 
 ### Uncertainty bands
 
@@ -227,6 +241,15 @@ interval =
     plot_posterior!(ax, samples, :K40_hpge_bulk; best = 40, truth = 42, bandcolor = :lightblue)
 CairoMakie.axislegend(ax)
 fig
+```
+
+`plot_parameter_posteriors(samples, names; best)` draws the posterior of each
+parameter in `names` (by default all) with `plot_posterior!`, in a grid, with a legend in
+the last cell. `xlabel` is a function that gives the label of the x axis from the name
+of the parameter:
+
+```@example demo
+plot_parameter_posteriors(samples; best = (K40_hpge_bulk = 40,), xlabel = name -> "Activity [mBq]")
 ```
 
 `plot_posterior!(ax, values)` draws the posterior of any quantity from its value in each

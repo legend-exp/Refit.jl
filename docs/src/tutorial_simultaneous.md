@@ -204,3 +204,26 @@ end
 CairoMakie.Legend(fig[1, 3], fig.content[end]; framevisible = false)
 fig
 ```
+
+## Sum of the two spectra
+
+The spectra fitted together can also be shown as their sum. Both models here have the
+same bins. [`sum_spectra`](@ref) sums the measured counts and the models, which then
+gives the best fit of the sum as for one spectrum:
+
+```@example two
+spectrum_a = (counts = counts_a, model = model_a, bin_edges = bin_edges_a)
+spectrum_b = (counts = counts_b, model = model_b, bin_edges = bin_edges_b)
+total = sum_spectra([spectrum_a, spectrum_b])
+
+plot_fit(
+    counts_to_histogram(total.counts, total.bin_edges),
+    get_best_fit_histograms(best, total.model, total.bin_edges);
+    title = "Detectors A and B",
+    y_min = 1,
+    size = (1300, 600),
+)
+```
+
+With the measured spectrum as a `Histogram` and the components, [`build_spectrum`](@ref)
+makes the named tuple of one spectrum.

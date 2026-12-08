@@ -315,3 +315,96 @@ end
 _globalrefs!(refs, x) = refs
 _globalrefs!(refs, x::GlobalRef) = push!(refs, x)
 _globalrefs!(refs, x::Expr) = (foreach(a -> _globalrefs!(refs, a), x.args); refs)
+
+"""
+    scale_component(component, g; activity = nothing)
+
+Multiply the spectrum of a `component` of [`build_forward_model`](@ref), in any of its
+forms, by `g(E, params)`: a function of the energy `E` in keV and of the fit parameters.
+For example the efficiency of a cut, or the fraction of the events that a cut moves to
+another spectrum. An `analytic` function that the component already has is kept, and
+multiplied by `g`.
+
+The activity of the component is kept. A component that has no `activity` function (a
+`Histogram`, or a `GeneralisedHistogram`) gets `activity` if it is given. Its activity
+is otherwise the fit parameter with the name of the component. Give `activity` when the
+scaled component is stored under another name, for example
+`activity = p -> p.K42_holder`.
+
+```julia
+components[:K42_holder_lar_ineff] =
+    scale_component(components[:K42_holder], (E, p) -> p.lar_ineff; activity = p -> p.K42_holder)
+```
+"""
+function scale_component(component, g::Function; activity = nothing)
+    spec = _component_spec(component)
+    old = spec.analytic
+    analytic = isnothing(old) ? g : (E, p) -> old(E, p) * g(E, p)
+    isnothing(spec.pdf) && return (; analytic)
+    return (pdf = spec.pdf, activity = something(spec.activity, Some(activity)), analytic)
+end
+
+"""
+    summed_model(models)
+
+The sum of the forward `models` of [`build_forward_model`](@ref), all with the same
+bins. For example the model of the sum of the spectra of several detectors or cuts that
+are fitted together. Like the models it sums, the result is called as
+- `model(params)`: the predicted counts per bin, summed over the models,
+- `model(params, Val(:by_component))`: a named tuple with the predicted counts of each
+  component, summed over the models that have it, in the order of the sorted names.
+
+The bins are not checked here: [`sum_spectra`](@ref) checks them.
+"""
+function summed_model(models)
+    total(p) = sum(m(p) for m in models)
+    function total(p, by_component::Val{:by_component})
+        parts = [m(p, by_component) for m in models]
+        names = Tuple(sort(unique(Iterators.flatten(keys.(parts)))))
+        return NamedTuple{names}(
+            Tuple(sum(q[n] for q in parts if haskey(q, n)) for n in names),
+        )
+    end
+    return total
+end
+
+"""
+    build_spectrum(components, data; kwargs...)
+
+The forward model of `components` and the measured counts of the `Histogram` `data` in
+its bins. The keyword arguments, for example `e_low`, `e_high`, `binning` and `norm`, go
+to [`build_forward_model`](@ref). For example, to compare the best fit to the data in
+other bins than those of the fit.
+
+Returns `(counts, model, bin_edges)`, see [`build_forward_model`](@ref) and
+[`get_counts`](@ref).
+"""
+function build_spectrum(
+    components::AbstractDict{Symbol},
+    data::Histogram{<:Real,1};
+    kwargs...,
+)
+    model, bin_edges = build_forward_model(components; kwargs...)
+    return (counts = get_counts(data, bin_edges), model, bin_edges)
+end
+
+"""
+    sum_spectra(spectra)
+
+The sum of fitted `spectra` with the same bins, each a named tuple with `counts`,
+`model` and `bin_edges`, as returned by [`build_spectrum`](@ref). For example the sum
+of the spectra of several detectors or cuts that are fitted together, to plot it.
+
+Returns `(counts, model, bin_edges)`: the summed counts, the [`summed_model`](@ref) and
+the common bin edges in keV. Spectra with different bins are an error.
+"""
+function sum_spectra(spectra)
+    isempty(spectra) && throw(ArgumentError("no spectra to sum"))
+    allequal(s.bin_edges for s in spectra) ||
+        throw(ArgumentError("the spectra differ in binning"))
+    return (
+        counts = sum(s.counts for s in spectra),
+        model = summed_model([s.model for s in spectra]),
+        bin_edges = first(spectra).bin_edges,
+    )
+end

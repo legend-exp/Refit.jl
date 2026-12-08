@@ -573,3 +573,59 @@ end
     @test Refit._is_upper_limit(collect(range(0, 1; length = 10^4)))
     @test !Refit._is_upper_limit(collect(range(100, 101; length = 10^4)))
 end
+
+@testset "plot_fit and plot_parameter_posteriors" begin
+    edges = 0.0:100.0:1000.0
+    pdfs =
+        Dict(:a => Histogram(edges, fill(10.0, 10)), :b => Histogram(edges, fill(5.0, 10)))
+    model, bin_edges = build_forward_model(
+        pdfs;
+        e_low = 100,
+        e_high = 900,
+        binning = [100:100:400, 600:100:900],
+        norm = 1e-3,
+    )
+    best = (a = 2e4, b = 1e4)
+    hists = get_best_fit_histograms(best, model, bin_edges)
+    data = counts_to_histogram(round.(model(best)), bin_edges)
+
+    fig = plot_fit(data, hists)
+    @test fig isa CairoMakie.Figure
+    ax = fig.content[1]
+    # the default energy range is that of the fitted bins
+    @test ax.limits[][1] == (100.0, 900.0)
+
+    groups = ["A" => [:a], "B" => :rest]
+    bands = Refit.OrderedDict(
+        k => (low = h, high = h) for (k, h) in group_histograms(hists, groups)
+    )
+    fig = plot_fit(
+        data,
+        hists;
+        groups,
+        bands,
+        colors = Dict("A" => :red),
+        exposure = 2.0,
+        scale = :linear,
+        xlims = (100, 400),
+    )
+    ax = fig.content[1]
+    @test ax.ylabel[] == "Counts / keV / kg / yr"
+    @test ax.limits[][1] == (100, 400)
+    # 1.2 times the highest bin of the data per keV per exposure: 250 counts in 100 keV
+    @test ax.limits[][2][1] == 0
+    @test ax.limits[][2][2] ≈ 1.2 * 250 / 100 / 2.0
+
+    Random.seed!(1)
+    samples =
+        (v = [(a = randn(), b = 1 + randn()) for _ = 1:1000], weight = ones(Int, 1000))
+    fig = plot_parameter_posteriors(
+        samples;
+        best = (a = 0.0, b = 1.0),
+        xlabel = name -> "x $name",
+    )
+    @test fig isa CairoMakie.Figure
+    @test fig.content[1].xlabel[] == "x a"
+    @test plot_parameter_posteriors(samples, [:b]) isa CairoMakie.Figure
+    @test_throws ArgumentError plot_parameter_posteriors(samples, Symbol[])
+end
