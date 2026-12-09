@@ -183,6 +183,8 @@ The parameters of this model are `K40_hpge_bulk`, `Pb212_to_Pb208_hpge_bulk` and
 `T_half`. `norm` multiplies the 2νββ component like the others, so the function returns
 an activity in mBq.
 
+Some common activity functions are made by the optional [Helper functions](helpers.md).
+
 [`get_priors`](@ref) only estimates a range for activities that are fit parameters. It
 skips the components with an activity function, and the parameters of their functions
 need a prior by hand, see [Priors](priors.md).
@@ -239,20 +241,6 @@ straight line by its values at the two ends of the fit range.
 
 Like for activity functions, `get_priors` skips the analytic components, and their
 parameters need a prior by hand.
-
-### Scaling a component
-
-[`scale_component`](@ref) multiplies the spectrum of a component that already exists by
-an analytic function, and keeps its activity and its own analytic function. For example,
-a cut keeps a fraction `eff` of the events of a source, and the other events go to a
-second spectrum. A plain histogram has no activity function, so its copy under a new
-name needs one:
-
-```julia
-components[:K42_holder] = scale_component(h_K42, (E, p) -> p.eff)
-components[:K42_holder_cut] =
-    scale_component(h_K42_cut, (E, p) -> 1 - p.eff; activity = p -> p.K42_holder)
-```
 
 !!! note "Each component separately"
     `model(params, Val(:by_component))` returns a named tuple with the predicted counts

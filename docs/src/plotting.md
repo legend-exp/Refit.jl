@@ -41,7 +41,7 @@ parameters `best` (for example `mode(samples)`): the total in the key `:total`, 
 by the contribution of each source. The bins outside of the fit range and in the
 blinded region, left out by the binning, are empty.
 
-The made-up data of this example has no statistical fluctuation, so
+The fake (pseudo) data of this example has no statistical fluctuation, so
 [`generate_fake_data`](@ref) draws each bin from a Poisson distribution around its
 value. It also makes fake data sets from the best fit of a measured spectrum, for
 example to study the sensitivity of a fit:
@@ -139,9 +139,9 @@ The `Figure` can be saved with `CairoMakie.save("fit.png", fig)`.
 
 `plot_best_fit(data_hist, hists)` makes this plot in one call, with the style above, the
 legend on the right and the energy range of the fitted bins. It returns the `Figure`.
-The keywords give the `groups`, the `bands`, the `colors` of chosen groups, a `:linear`
+Its keywords set the `groups`, the `bands`, the `colors` of chosen groups, a `:linear`
 scale, the energy range `xlims` in keV, and the spectrum divided by an `exposure` in
-kg yr. See [`plot_best_fit`](@ref) for all of them.
+kg yr. They are all described in the API documentation of [`plot_best_fit`](@ref).
 
 ```@example demo
 plot_best_fit(data_hist, hists; groups = ["⁴⁰K" => r"K40", "other" => :rest], colors = Dict("⁴⁰K" => :red))
