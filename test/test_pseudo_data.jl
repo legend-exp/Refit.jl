@@ -15,8 +15,8 @@ using Test
     # the same random numbers give the same data
     @test generate_fake_data(prediction; rng = Xoshiro(1)).weights == fake.weights
     # twice the livetime, twice the counts on average
-    double = generate_fake_data(prediction; rng = Xoshiro(2), livetime_factor = 2)
+    double = generate_fake_data(prediction; rng = Xoshiro(2), norm_factor = 2)
     @test abs(double.weights[3] - 2e4) < 5 * sqrt(2e4)
 
-    @test_throws ArgumentError generate_fake_data(prediction; livetime_factor = -1)
+    @test_throws ArgumentError generate_fake_data(prediction; norm_factor = -1)
 end
