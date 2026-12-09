@@ -315,31 +315,3 @@ end
 _globalrefs!(refs, x) = refs
 _globalrefs!(refs, x::GlobalRef) = push!(refs, x)
 _globalrefs!(refs, x::Expr) = (foreach(a -> _globalrefs!(refs, a), x.args); refs)
-
-"""
-    scale_component(component, g; activity = nothing)
-
-Multiply the spectrum of a `component` of [`build_forward_model`](@ref), in any of its
-forms, by `g(E, params)`: a function of the energy `E` in keV and of the fit parameters.
-For example the efficiency of a cut, or the fraction of the events that a cut moves to
-another spectrum. An `analytic` function that the component already has is kept, and
-multiplied by `g`.
-
-The activity of the component is kept. A component that has no `activity` function (a
-`Histogram`, or a `GeneralisedHistogram`) gets `activity` if it is given. Its activity
-is otherwise the fit parameter with the name of the component. Give `activity` when the
-scaled component is stored under another name, for example
-`activity = p -> p.K42_holder`.
-
-```julia
-components[:K42_holder_lar_ineff] =
-    scale_component(components[:K42_holder], (E, p) -> p.lar_ineff; activity = p -> p.K42_holder)
-```
-"""
-function scale_component(component, g::Function; activity = nothing)
-    spec = _component_spec(component)
-    old = spec.analytic
-    analytic = isnothing(old) ? g : (E, p) -> old(E, p) * g(E, p)
-    isnothing(spec.pdf) && return (; analytic)
-    return (pdf = spec.pdf, activity = something(spec.activity, Some(activity)), analytic)
-end
