@@ -28,6 +28,7 @@ makedocs(;
             "Simultaneous fits" => "tutorial_simultaneous.md",
             "Fitting the FCCD with template morphing" => "tutorial_fccd.md",
         ],
+        "Helper functions" => "helpers.md",
         "API" => "api.md",
     ],
 )

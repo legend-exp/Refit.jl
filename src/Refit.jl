@@ -24,12 +24,14 @@ include("activities.jl")
 include("results.jl")
 include("plots.jl")
 include("pseudo_data.jl")
+include("helpers.jl")
 
 export rebin_hist, add_histograms, integrate_hist, get_counts, counts_to_histogram
 export select_bins
 export uniform_binning_with_peaks, bayesian_blocks_binning
 export GeneralisedHistogram, get_weights, get_histogram
 export build_forward_model, scale_component
+export sum_constrained_activities
 export poisson_likelihood, build_likelihood
 export get_max_norm, get_max_activity, get_priors, build_prior_dist
 export read_hist, read_pdf, read_generalised_hist, read_generalised_pdf
