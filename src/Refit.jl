@@ -32,7 +32,7 @@ export GeneralisedHistogram, get_weights, get_histogram
 export build_forward_model, scale_component
 export poisson_likelihood, build_likelihood
 export get_max_norm, get_max_activity, get_priors, build_prior_dist
-export read_hist, read_pdf, read_generalised_hist, read_generalised_pdf, read_samples
+export read_hist, read_pdf, read_generalised_hist, read_generalised_pdf
 export SimProd, simids, pdf_file, has_pdf, pdf_groups, cut_groups, hpge_groups
 export activity_prior, half_normal_limit, exponential_limit, lognormal_limit
 export activity_priors, get_activity, background_index

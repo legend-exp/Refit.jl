@@ -23,7 +23,7 @@ ValueShapes = "136a8f8c-c49b-4edb-8b98-f3d64d48be8f"
 Refit = {path = ".."}
 
 [compat]
-BAT = "5"
+BAT = "5.2.2"
 # FFTA 0.3.2 (through KernelDensity, for the violins of Makie) makes its plan_rfft
 # ambiguous with that of FFTW, which bat_sample calls. Remove once either is fixed
 FFTA = "=0.3.1"

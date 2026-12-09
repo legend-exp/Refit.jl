@@ -217,24 +217,6 @@ function read_generalised_pdf(
 end
 
 """
-    read_samples(file)
-
-Read the posterior samples that `bat_write` of BAT.jl saved to the HDF5 file `file`.
-Return a named tuple with `v`, a named tuple with one vector per parameter, and `weight`,
-the number of times the sampler repeated each sample.
-
-`bat_read` returns the same values, but takes minutes for fits with 32 parameters or more,
-because it rebuilds the samples one at a time. This reads each parameter directly.
-"""
-function read_samples(file::AbstractString)
-    HDF5.h5open(file, "r") do f
-        names = keys(f["v"])
-        v = NamedTuple{Tuple(Symbol.(names))}(Tuple(read(f["v/$n"]) for n in names))
-        return (v = v, weight = read(f["weight"]))
-    end
-end
-
-"""
     write_best_fit(file, hists; data = nothing)
 
 Write the histograms of [`get_best_fit_histograms`](@ref) to the lh5 file `file`: the
