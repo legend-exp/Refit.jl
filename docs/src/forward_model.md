@@ -183,7 +183,7 @@ The parameters of this model are `K40_hpge_bulk`, `Pb212_to_Pb208_hpge_bulk` and
 `T_half`. `norm` multiplies the 2νββ component like the others, so the function returns
 an activity in mBq.
 
-Some common activity functions are made by the optional [Helper functions](helpers.md).
+Some common activity functions are made by the optional [Convenience functions for common models](helpers.md).
 
 [`get_priors`](@ref) only estimates a range for activities that are fit parameters. It
 skips the components with an activity function, and the parameters of their functions
